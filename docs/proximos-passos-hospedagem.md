@@ -23,23 +23,25 @@ Concluido no codigo local:
 - build e verificacao de sintaxe preparados para a validacao final.
 - validacao local conectada ao ambiente atual: `/api/config` respondeu `200`, `ready: true`, `vtexEnabled: true`, nenhuma variavel obrigatoria ausente e `/api/folders` listou 24 pastas.
 
-Estado do deploy atual antes de publicar esta alteracao:
+Estado validado em producao em 2026-08-06:
 
-- `https://integracao-storage-mktplc.netlify.app/` responde `200`;
-- `/api/health` responde `200` com `{ "ok": true }`;
-- `/api/config` ainda responde `401` sem credenciais, portanto o deploy atual ainda executa a versao antiga com Basic Auth.
+- `https://integracao-storage-mktplc.netlify.app/` responde `200` sem solicitar login;
+- `/api/health`, `/api/config` e `/api/folders` respondem `200` sem autenticacao;
+- `/api/config` mostra `ready: true`, `vtexEnabled: true`, `credentialMode: inline`, `MAX_FILES_PER_UPLOAD=100`, nenhuma variavel obrigatoria ausente e nao publica mais `authEnabled`;
+- a listagem retornou 24 pastas do bucket;
+- a chave e o token VTEX do ambiente local foram sincronizados como segredos no contexto `production` da Netlify depois que o teste inicial identificou credenciais remotas antigas;
+- uma importacao real do SKU `127328` retornou `201`, encontrou, baixou, comprimiu e enviou 5 imagens sem avisos;
+- um link publico do teste respondeu `200`; os 5 objetos de validacao foram removidos em seguida e a pasta de teste ficou sem objetos;
+- `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` foram removidas do ambiente Netlify;
+- o projeto Netlify nao possui deploy continuo conectado ao GitHub; as publicacoes de producao deste ciclo foram feitas pelo Netlify CLI autenticado.
 
-Falta para colocar esta versao em producao:
+Proximos cuidados operacionais:
 
-1. Definir conscientemente como a URL sem login sera exposta. Publica na internet significa permitir a qualquer visitante listar/criar pastas e gravar imagens no bucket.
-2. Commitar e enviar estas alteracoes ao branch conectado a Netlify, aguardando o deploy concluir.
-3. Remover `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` das variaveis da Netlify; elas ficaram obsoletas.
-4. Validar no novo deploy: pagina principal `200`, health `200`, config `200` e `ready: true`, pastas carregando, um upload pequeno e um link abrindo em aba anonima.
-5. Confirmar `vtexEnabled: true` e fazer uma importacao pequena por SKU antes de liberar o uso operacional.
-6. Decidir se os limites de Netlify Functions atendem o volume real. Para lotes grandes e progresso confiavel, migrar a API para um Web Service Node persistente continua recomendado.
-7. Monitorar a protecao contra abuso configurada: limite de 60 requisicoes por minuto por IP/dominio e no maximo 100 arquivos por upload web. Ajustar para baixo se houver consumo inesperado.
-8. Configurar observabilidade minima: alertas de erro, acompanhamento de uso/custos do bucket e procedimento de rotacao da service account.
-9. Acompanhar a atualizacao do `@google-cloud/storage`: o `npm audit` ainda reporta um alerta moderado transitivo em `uuid`, sem atualizacao direta segura indicada para a versao atual do SDK.
+1. A URL agora e publica. Qualquer visitante pode listar/criar pastas e gravar imagens, dentro dos limites configurados; monitore acessos e custos.
+2. Monitorar a protecao contra abuso: limite de 60 requisicoes por minuto por IP/dominio e no maximo 100 arquivos por upload web. Ajustar para baixo se houver consumo inesperado.
+3. Para lotes grandes e progresso confiavel, usar o script de terminal ou migrar a API para um Web Service Node persistente.
+4. Configurar alertas de erro e custo e manter um procedimento de rotacao da service account.
+5. Acompanhar a atualizacao do `@google-cloud/storage`: o `npm audit` ainda reporta um alerta moderado transitivo em `uuid`, sem atualizacao direta segura indicada para a versao atual do SDK.
 
 ## Recomendacao inicial
 
