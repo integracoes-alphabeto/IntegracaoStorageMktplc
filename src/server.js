@@ -1,6 +1,6 @@
 const path = require("path");
 const express = require("express");
-const { rateLimit } = require("express-rate-limit");
+const { ipKeyGenerator, rateLimit } = require("express-rate-limit");
 const multer = require("multer");
 const { appConfig, normalizeSingleFolder } = require("./config");
 const { createFolder, listFiles, listFolders, uploadImages } = require("./services/storage");
@@ -115,6 +115,16 @@ function createApiRateLimiter() {
     limit: appConfig.apiRateLimitPerMinute,
     standardHeaders: "draft-8",
     legacyHeaders: false,
+    keyGenerator: (request) => {
+      const netlifyClientIp = String(request.headers["x-nf-client-connection-ip"] || "").trim();
+      const forwardedClientIp = String(request.headers["x-forwarded-for"] || "")
+        .split(",")[0]
+        .trim();
+      const clientIp =
+        netlifyClientIp || forwardedClientIp || request.ip || request.socket?.remoteAddress || "unknown";
+
+      return ipKeyGenerator(clientIp);
+    },
     message: {
       message: "Limite temporario de requisicoes atingido. Tente novamente em um minuto.",
     },

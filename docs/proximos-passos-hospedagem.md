@@ -18,6 +18,7 @@ Concluido no codigo local:
 - teste automatizado cobrindo `/`, `/api/health` e `/api/config` sem autenticacao;
 - dependencias atualizadas para eliminar os alertas de seguranca de severidade alta encontrados no `npm audit`;
 - limite de 60 requisicoes por minuto configurado no Express para `/api`, alem da declaracao nativa da Netlify para a Function;
+- identificacao do cliente no limitador baseada primeiro nos headers de IP enviados pela Netlify, com fallback seguro para execucao local;
 - cabecalhos de seguranca configurados no `netlify.toml` e teto recomendado do upload web reduzido para 100 arquivos por requisicao;
 - binarios Linux x64 do `sharp` incluidos explicitamente no bundle da Function para permitir deploy feito a partir de macOS;
 - build e verificacao de sintaxe preparados para a validacao final.
