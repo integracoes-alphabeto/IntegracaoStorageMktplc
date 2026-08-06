@@ -19,6 +19,7 @@ Concluido no codigo local:
 - dependencias atualizadas para eliminar os alertas de seguranca de severidade alta encontrados no `npm audit`;
 - limite nativo da Netlify configurado em 60 requisicoes por minuto por IP e dominio para `/api/*`;
 - cabecalhos de seguranca configurados no `netlify.toml` e teto recomendado do upload web reduzido para 100 arquivos por requisicao;
+- binarios Linux x64 do `sharp` incluidos explicitamente no bundle da Function para permitir deploy feito a partir de macOS;
 - build e verificacao de sintaxe preparados para a validacao final.
 - validacao local conectada ao ambiente atual: `/api/config` respondeu `200`, `ready: true`, `vtexEnabled: true`, nenhuma variavel obrigatoria ausente e `/api/folders` listou 24 pastas.
 

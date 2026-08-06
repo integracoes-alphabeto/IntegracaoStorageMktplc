@@ -7,6 +7,8 @@
   node_bundler = "esbuild"
   external_node_modules = [
     "@google-cloud/storage",
+    "@img/sharp-libvips-linux-x64",
+    "@img/sharp-linux-x64",
     "express",
     "multer",
     "serverless-http",
