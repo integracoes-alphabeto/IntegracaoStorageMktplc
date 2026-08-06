@@ -143,8 +143,6 @@ function parseInlineCredentials() {
 }
 
 const { inlineCredentials, credentialError } = parseInlineCredentials();
-const basicAuthUser = String(readEnv("APP_BASIC_AUTH_USER")).trim();
-const basicAuthPassword = String(readEnv("APP_BASIC_AUTH_PASSWORD"));
 const bucketName = String(readEnv("GCS_BUCKET_NAME")).trim();
 const projectId = String(readEnv("GCS_PROJECT_ID")).trim();
 const credentialsFile = String(
@@ -219,19 +217,8 @@ if (!vtexApiBaseUrl || !vtexApiAppKey || !vtexApiAppToken) {
   );
 }
 
-if (!basicAuthUser || !basicAuthPassword) {
-  warnings.push(
-    "A interface nao tem autenticacao propria. Antes de hospedar publicamente, preencha APP_BASIC_AUTH_USER e APP_BASIC_AUTH_PASSWORD."
-  );
-}
-
 const appConfig = {
   port: parseNumber(readEnv("PORT"), 3000),
-  auth: {
-    basicEnabled: Boolean(basicAuthUser && basicAuthPassword),
-    user: basicAuthUser,
-    password: basicAuthPassword,
-  },
   bucketName,
   projectId,
   credentialsFile: credentialsFile ? path.resolve(process.cwd(), credentialsFile) : "",

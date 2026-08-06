@@ -81,7 +81,7 @@ Abra [http://localhost:3000](http://localhost:3000).
 
 ## Hospedagem
 
-O app pode ser hospedado como Web Service Node.js usando `npm start`. Antes de publicar, configure `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` para proteger a interface.
+O app pode ser hospedado como Web Service Node.js usando `npm start`. O projeto nao possui login: ao publicar a URL, qualquer pessoa que conseguir acessa-la podera usar as operacoes expostas pela interface e pela API.
 
 Veja o passo a passo em [docs/proximos-passos-hospedagem.md](docs/proximos-passos-hospedagem.md).
 

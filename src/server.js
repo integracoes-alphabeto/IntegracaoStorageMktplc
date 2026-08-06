@@ -1,5 +1,4 @@
 const path = require("path");
-const crypto = require("crypto");
 const express = require("express");
 const multer = require("multer");
 const { appConfig, normalizeSingleFolder } = require("./config");
@@ -21,7 +20,6 @@ function createBadRequest(message) {
 function buildConfigResponse() {
   return {
     ready: Boolean(appConfig.bucketName) && !appConfig.credentialError,
-    authEnabled: appConfig.auth.basicEnabled,
     bucketName: appConfig.bucketName,
     defaultPrefix: appConfig.defaultPrefix,
     credentialMode: appConfig.credentialMode,
@@ -41,63 +39,6 @@ function buildConfigResponse() {
     vtexRequestRetryLimit: appConfig.vtex.requestRetryLimit,
     missing: appConfig.missing,
     warnings: appConfig.warnings,
-  };
-}
-
-function safeEqual(left, right) {
-  const leftBuffer = Buffer.from(left);
-  const rightBuffer = Buffer.from(right);
-
-  return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
-}
-
-function requestAuthentication(response) {
-  response.setHeader("WWW-Authenticate", 'Basic realm="Storage Marketplace"');
-  response.status(401).json({
-    message: "Autenticacao necessaria.",
-  });
-}
-
-function createBasicAuthMiddleware() {
-  return (request, response, next) => {
-    if (!appConfig.auth.basicEnabled) {
-      next();
-      return;
-    }
-
-    const authorization = String(request.headers.authorization || "");
-    const match = authorization.match(/^Basic\s+(.+)$/i);
-
-    if (!match) {
-      requestAuthentication(response);
-      return;
-    }
-
-    let decoded = "";
-
-    try {
-      decoded = Buffer.from(match[1], "base64").toString("utf8");
-    } catch (_error) {
-      requestAuthentication(response);
-      return;
-    }
-
-    const separatorIndex = decoded.indexOf(":");
-
-    if (separatorIndex === -1) {
-      requestAuthentication(response);
-      return;
-    }
-
-    const user = decoded.slice(0, separatorIndex);
-    const password = decoded.slice(separatorIndex + 1);
-
-    if (safeEqual(user, appConfig.auth.user) && safeEqual(password, appConfig.auth.password)) {
-      next();
-      return;
-    }
-
-    requestAuthentication(response);
   };
 }
 
@@ -176,7 +117,6 @@ function createApp() {
     });
   });
 
-  app.use(createBasicAuthMiddleware());
   app.use(express.json());
   app.use(express.static(publicDirectory));
 
