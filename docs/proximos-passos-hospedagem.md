@@ -33,6 +33,7 @@ Estado validado em producao em 2026-08-06:
 - a chave e o token VTEX do ambiente local foram sincronizados como segredos no contexto `production` da Netlify depois que o teste inicial identificou credenciais remotas antigas;
 - uma importacao real do SKU `127328` retornou `201`, encontrou, baixou, comprimiu e enviou 5 imagens sem avisos;
 - um link publico do teste respondeu `200`; os 5 objetos de validacao foram removidos em seguida e a pasta de teste ficou sem objetos;
+- o rate limit foi validado no deploy final com 70 chamadas: 57 responderam `200` e 13 foram bloqueadas com `429`, incluindo o header `60-in-1min`;
 - `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` foram removidas do ambiente Netlify;
 - o projeto Netlify nao possui deploy continuo conectado ao GitHub; as publicacoes de producao deste ciclo foram feitas pelo Netlify CLI autenticado.
 
