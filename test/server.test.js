@@ -54,7 +54,11 @@ test("API bloqueia excesso de requisicoes", async () => {
   const statuses = [];
 
   for (let index = 0; index < 65; index += 1) {
-    const response = await fetch(`${baseUrl}/api/health?rate-test=${index}`);
+    const response = await fetch(`${baseUrl}/api/health?rate-test=${index}`, {
+      headers: {
+        "X-Forwarded-For": "203.0.113.42",
+      },
+    });
     statuses.push(response.status);
   }
 
