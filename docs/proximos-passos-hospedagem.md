@@ -1,6 +1,6 @@
 # Proximos passos para Git e hospedagem
 
-Atualizado em 2026-06-10.
+Atualizado em 2026-08-06.
 
 ## Estado atual do projeto
 
@@ -8,7 +8,37 @@ Atualizado em 2026-06-10.
 - O comando de producao ja existe: `npm start`.
 - O app ja respeita `PORT`, entao funciona em plataformas que injetam a porta automaticamente.
 - A pasta `secrets/` foi colocada no `.gitignore` para evitar versionar a chave do Google Cloud.
-- A interface agora aceita protecao opcional por Basic Auth usando `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD`.
+- O Basic Auth foi removido do codigo em 2026-08-06; a interface e as APIs ficam abertas para quem tiver acesso a URL.
+
+## Diagnostico de producao em 2026-08-06
+
+Concluido no codigo local:
+
+- middleware, configuracao e variaveis de exemplo do Basic Auth removidos;
+- teste automatizado cobrindo `/`, `/api/health` e `/api/config` sem autenticacao;
+- dependencias atualizadas para eliminar os alertas de seguranca de severidade alta encontrados no `npm audit`;
+- limite nativo da Netlify configurado em 60 requisicoes por minuto por IP e dominio para `/api/*`;
+- cabecalhos de seguranca configurados no `netlify.toml` e teto recomendado do upload web reduzido para 100 arquivos por requisicao;
+- build e verificacao de sintaxe preparados para a validacao final.
+- validacao local conectada ao ambiente atual: `/api/config` respondeu `200`, `ready: true`, `vtexEnabled: true`, nenhuma variavel obrigatoria ausente e `/api/folders` listou 24 pastas.
+
+Estado do deploy atual antes de publicar esta alteracao:
+
+- `https://integracao-storage-mktplc.netlify.app/` responde `200`;
+- `/api/health` responde `200` com `{ "ok": true }`;
+- `/api/config` ainda responde `401` sem credenciais, portanto o deploy atual ainda executa a versao antiga com Basic Auth.
+
+Falta para colocar esta versao em producao:
+
+1. Definir conscientemente como a URL sem login sera exposta. Publica na internet significa permitir a qualquer visitante listar/criar pastas e gravar imagens no bucket.
+2. Commitar e enviar estas alteracoes ao branch conectado a Netlify, aguardando o deploy concluir.
+3. Remover `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` das variaveis da Netlify; elas ficaram obsoletas.
+4. Validar no novo deploy: pagina principal `200`, health `200`, config `200` e `ready: true`, pastas carregando, um upload pequeno e um link abrindo em aba anonima.
+5. Confirmar `vtexEnabled: true` e fazer uma importacao pequena por SKU antes de liberar o uso operacional.
+6. Decidir se os limites de Netlify Functions atendem o volume real. Para lotes grandes e progresso confiavel, migrar a API para um Web Service Node persistente continua recomendado.
+7. Monitorar a protecao contra abuso configurada: limite de 60 requisicoes por minuto por IP/dominio e no maximo 100 arquivos por upload web. Ajustar para baixo se houver consumo inesperado.
+8. Configurar observabilidade minima: alertas de erro, acompanhamento de uso/custos do bucket e procedimento de rotacao da service account.
+9. Acompanhar a atualizacao do `@google-cloud/storage`: o `npm audit` ainda reporta um alerta moderado transitivo em `uuid`, sem atualizacao direta segura indicada para a versao atual do SDK.
 
 ## Recomendacao inicial
 
@@ -117,8 +147,6 @@ Functions directory: netlify/functions
 Variaveis obrigatorias no Netlify:
 
 ```env
-APP_BASIC_AUTH_USER=preencher
-APP_BASIC_AUTH_PASSWORD=preencher
 GCS_BUCKET_NAME=mktplacealpha
 GCS_PROJECT_ID=flowing-flame-322416
 GCS_SERVICE_ACCOUNT_JSON_BASE64=preencher
@@ -148,16 +176,15 @@ Validacao do deploy Netlify:
 
 - A primeira publicacao subiu a pagina estatica, mas a Function retornou 502 por causa do bundle com `createRequire(import.meta.url)`.
 - A Function foi corrigida para importar o servidor Express via ESM.
-- Em seguida, a API respondeu, mas `authEnabled` e `vtexEnabled` ficaram falsos porque variaveis secretas podem chegar vazias via `Netlify.env.get(...)`.
+- Em seguida, a API respondeu, mas as configuracoes secretas ficaram indisponiveis porque variaveis secretas podem chegar vazias via `Netlify.env.get(...)`.
 - O helper de ambiente foi ajustado para usar `process.env` como fallback quando isso acontecer.
-- O deploy publicado em `https://integracao-storage-mktplc.netlify.app` respondeu `200` na pagina principal, `200` em `/api/health`, `401` em `/api/config` sem senha, `200` em `/api/config` com senha, `authEnabled: true`, `vtexEnabled: true` e listou 8 pastas do bucket.
+- Na validacao de 2026-06-10, o deploy publicado em `https://integracao-storage-mktplc.netlify.app` respondeu na pagina principal e em `/api/health`, habilitou a integracao VTEX e listou 8 pastas do bucket. Esse registro e historico e deve ser revalidado apos cada deploy.
 - A tentativa de gravar `GCS_SERVICE_ACCOUNT_JSON_BASE64` como variavel unica normal quebrou o build da Netlify; a variavel foi removida.
 - A credencial GCS foi reconfigurada por partes menores em `GCS_CLIENT_EMAIL` e `GCS_PRIVATE_KEY_BASE64_PART1` a `PART4`.
 - O deploy final publicado em `https://integracao-storage-mktplc.netlify.app` respondeu com `credentialMode: inline`, listou 8 pastas e concluiu um upload pequeno de teste com status `201` na pasta `codex-netlify-test`.
 
-Credenciais e acesso:
+Credenciais:
 
-- O usuario inicial de Basic Auth foi gravado no `.env` local ignorado pelo Git e tambem nas variaveis do projeto Netlify.
 - Nao registrar senhas, tokens VTEX nem service account em arquivos versionados.
 
 ### Minha escolha recomendada
@@ -213,8 +240,6 @@ Configure estas variaveis no painel da plataforma:
 
 ```env
 NODE_ENV=production
-APP_BASIC_AUTH_USER=seu_usuario
-APP_BASIC_AUTH_PASSWORD=uma_senha_forte
 GCS_BUCKET_NAME=mktplacealpha
 GCS_PROJECT_ID=flowing-flame-322416
 GCS_SERVICE_ACCOUNT_JSON_BASE64=cole_o_base64_aqui
@@ -223,7 +248,7 @@ GCS_PUBLIC_BASE_URL=https://storage.googleapis.com/mktplacealpha
 GCS_MAKE_PUBLIC=false
 GCS_SIGNED_URL_DAYS=7
 GCS_DEFAULT_PREFIX=produtos
-MAX_FILES_PER_UPLOAD=10000
+MAX_FILES_PER_UPLOAD=100
 MAX_FILE_SIZE_MB=20
 UPLOAD_CONCURRENCY=3
 GCS_UPLOAD_TIMEOUT_MS=0
@@ -253,7 +278,7 @@ Start Command: npm start
 
 4. Cadastre as variaveis de ambiente.
 5. Depois do deploy, abra `/api/health` para validar que o servidor subiu.
-6. Abra a URL principal e entre com o usuario/senha de `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD`.
+6. Abra a URL principal e confirme que a interface carrega sem solicitar usuario e senha.
 
 ## Configuracao no Railway
 
@@ -265,8 +290,8 @@ Start Command: npm start
 ## Checklist de validacao depois do deploy
 
 - `/api/health` retorna `{ "ok": true }`.
-- A tela principal pede usuario e senha.
-- `/api/config` mostra `ready: true` e `authEnabled: true`.
+- A tela principal abre sem solicitar usuario e senha.
+- `/api/config` responde sem autenticacao e mostra `ready: true`.
 - A listagem de pastas carrega sem erro.
 - O upload de uma imagem pequena funciona.
 - O link gerado abre em aba anonima.
@@ -306,9 +331,10 @@ Registro de 2026-06-10:
 
 ## Riscos e proximos passos
 
-- Adicionar login mais completo se mais pessoas forem usar a ferramenta.
+- **Bloqueador de seguranca:** sem login, qualquer pessoa com a URL pode listar pastas, criar pastas, importar imagens da VTEX e gravar arquivos no bucket. Para producao publica, restrinja o acesso na camada de infraestrutura (por exemplo, rede privada, VPN, allowlist ou proxy corporativo) ou aceite explicitamente esse risco.
+- Remover `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` do ambiente da hospedagem depois do deploy; o codigo nao usa mais essas variaveis.
 - Revisar permissoes da service account para garantir acesso apenas ao bucket necessario.
-- Avaliar limite real de upload da plataforma escolhida, principalmente com `MAX_FILES_PER_UPLOAD=10000`.
+- Avaliar limite real de upload da plataforma escolhida; o deploy web usa `MAX_FILES_PER_UPLOAD=100` e lotes maiores devem usar o script de terminal.
 - Criar um dominio proprio depois que o deploy inicial estiver validado.
 - Criar rotina de backup/rotacao da chave do Google Cloud se a chave atual ja tiver sido compartilhada fora do ambiente seguro.
 - `VTEX_MAX_EXPORT_SKUS` vazio significa sem limite artificial de SKUs no app; use um numero positivo apenas se quiser rodar um piloto limitado.

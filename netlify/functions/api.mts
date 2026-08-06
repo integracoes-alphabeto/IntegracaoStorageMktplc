@@ -1,6 +1,15 @@
 import serverless from "serverless-http";
 import serverModule from "../../src/server.js";
 
+export const config = {
+  path: "/api/*",
+  rateLimit: {
+    windowLimit: 60,
+    windowSize: 60,
+    aggregateBy: ["ip", "domain"],
+  },
+};
+
 let cachedHandler;
 
 function normalizeRequestUrl(request) {
