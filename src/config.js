@@ -153,6 +153,10 @@ const urlMode = String(readEnv("GCS_URL_MODE", "public")).toLowerCase() === "sig
 const signedUrlDays = Math.max(parseNumber(readEnv("GCS_SIGNED_URL_DAYS", 7), 7), 1);
 const maxFilesPerUpload = Math.max(parseNumber(readEnv("MAX_FILES_PER_UPLOAD", 100), 100), 1);
 const maxFileSizeMb = Math.max(parseNumber(readEnv("MAX_FILE_SIZE_MB", 20), 20), 1);
+const apiRateLimitPerMinute = Math.max(
+  parseNumber(readEnv("API_RATE_LIMIT_PER_MINUTE", 60), 60),
+  1
+);
 const uploadConcurrency = Math.min(
   Math.max(parseNumber(readEnv("UPLOAD_CONCURRENCY") || readEnv("STORAGE_UPLOAD_CONCURRENCY"), 4), 1),
   12
@@ -232,6 +236,7 @@ const appConfig = {
   defaultPrefix,
   maxFilesPerUpload,
   maxFileSizeMb,
+  apiRateLimitPerMinute,
   uploadConcurrency,
   uploadTimeoutMs,
   uploadRetryLimit,
