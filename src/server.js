@@ -1,5 +1,6 @@
 const path = require("path");
 const express = require("express");
+const { rateLimit } = require("express-rate-limit");
 const multer = require("multer");
 const { appConfig, normalizeSingleFolder } = require("./config");
 const { createFolder, listFiles, listFolders, uploadImages } = require("./services/storage");
@@ -28,6 +29,7 @@ function buildConfigResponse() {
     makePublic: appConfig.makePublic,
     maxFilesPerUpload: appConfig.maxFilesPerUpload,
     maxFileSizeMb: appConfig.maxFileSizeMb,
+    apiRateLimitPerMinute: appConfig.apiRateLimitPerMinute,
     uploadConcurrency: appConfig.uploadConcurrency,
     uploadRetryLimit: appConfig.uploadRetryLimit,
     uploadTimeoutMs: appConfig.uploadTimeoutMs,
@@ -107,9 +109,24 @@ function createUploadMiddleware() {
   });
 }
 
+function createApiRateLimiter() {
+  return rateLimit({
+    windowMs: 60 * 1000,
+    limit: appConfig.apiRateLimitPerMinute,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+      message: "Limite temporario de requisicoes atingido. Tente novamente em um minuto.",
+    },
+  });
+}
+
 function createApp() {
   const app = express();
   const upload = createUploadMiddleware();
+
+  app.set("trust proxy", 1);
+  app.use("/api", createApiRateLimiter());
 
   app.get("/api/health", (_request, response) => {
     response.json({

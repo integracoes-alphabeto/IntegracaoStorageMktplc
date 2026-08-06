@@ -17,7 +17,7 @@ Concluido no codigo local:
 - middleware, configuracao e variaveis de exemplo do Basic Auth removidos;
 - teste automatizado cobrindo `/`, `/api/health` e `/api/config` sem autenticacao;
 - dependencias atualizadas para eliminar os alertas de seguranca de severidade alta encontrados no `npm audit`;
-- limite nativo da Netlify configurado em 60 requisicoes por minuto por IP e dominio para `/api/*`;
+- limite de 60 requisicoes por minuto configurado no Express para `/api`, alem da declaracao nativa da Netlify para a Function;
 - cabecalhos de seguranca configurados no `netlify.toml` e teto recomendado do upload web reduzido para 100 arquivos por requisicao;
 - binarios Linux x64 do `sharp` incluidos explicitamente no bundle da Function para permitir deploy feito a partir de macOS;
 - build e verificacao de sintaxe preparados para a validacao final.
@@ -38,7 +38,7 @@ Estado validado em producao em 2026-08-06:
 Proximos cuidados operacionais:
 
 1. A URL agora e publica. Qualquer visitante pode listar/criar pastas e gravar imagens, dentro dos limites configurados; monitore acessos e custos.
-2. Monitorar a protecao contra abuso: limite de 60 requisicoes por minuto por IP/dominio e no maximo 100 arquivos por upload web. Ajustar para baixo se houver consumo inesperado.
+2. Monitorar a protecao contra abuso: limite de 60 requisicoes por minuto por instancia/IP e no maximo 100 arquivos por upload web. Como Functions podem escalar horizontalmente, esse limitador nao substitui WAF/rate limit centralizado para cenarios de alto risco.
 3. Para lotes grandes e progresso confiavel, usar o script de terminal ou migrar a API para um Web Service Node persistente.
 4. Configurar alertas de erro e custo e manter um procedimento de rotacao da service account.
 5. Acompanhar a atualizacao do `@google-cloud/storage`: o `npm audit` ainda reporta um alerta moderado transitivo em `uuid`, sem atualizacao direta segura indicada para a versao atual do SDK.
@@ -253,6 +253,7 @@ GCS_SIGNED_URL_DAYS=7
 GCS_DEFAULT_PREFIX=produtos
 MAX_FILES_PER_UPLOAD=100
 MAX_FILE_SIZE_MB=20
+API_RATE_LIMIT_PER_MINUTE=60
 UPLOAD_CONCURRENCY=3
 GCS_UPLOAD_TIMEOUT_MS=0
 GCS_UPLOAD_RETRY_LIMIT=5
