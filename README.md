@@ -2,6 +2,10 @@
 
 Painel para importar imagens da VTEX para o Google Cloud Storage, listar os arquivos e exportar um CSV com os links gerados.
 
+Manual para operadores: [Guia simples de uso](docs/guia-simples-de-uso.md).
+
+Material para treinamento: [Roteiro de vídeo tutorial](docs/roteiro-video-tutorial.md).
+
 ## O que este app faz
 
 - importa fotos da VTEX por SKU para uma pasta do bucket

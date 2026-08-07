@@ -41,6 +41,16 @@ test("interface abre sem autenticacao", async () => {
   assert.equal(response.headers.get("www-authenticate"), null);
 });
 
+test("guia simples de uso fica disponivel", async () => {
+  const response = await fetch(`${baseUrl}/guia.html`);
+  const html = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(html, /Importe imagens da VTEX em quatro passos/i);
+  assert.match(html, /Qualidade 90/i);
+  assert.match(html, /50 a 100 SKUs/i);
+});
+
 test("configuracao nao exige nem anuncia login", async () => {
   const response = await fetch(`${baseUrl}/api/config`, {
     headers: {
