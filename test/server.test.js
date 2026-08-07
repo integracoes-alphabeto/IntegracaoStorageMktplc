@@ -31,9 +31,13 @@ test("health check fica publico", async () => {
 
 test("interface abre sem autenticacao", async () => {
   const response = await fetch(baseUrl);
+  const html = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(await response.text(), /Bucket Image Flow/i);
+  assert.match(html, /Bucket Image Flow/i);
+  assert.match(html, /Importar fotos da VTEX/i);
+  assert.doesNotMatch(html, /Upload manual/i);
+  assert.doesNotMatch(html, /type="file"/i);
   assert.equal(response.headers.get("www-authenticate"), null);
 });
 
@@ -48,6 +52,19 @@ test("configuracao nao exige nem anuncia login", async () => {
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("www-authenticate"), null);
   assert.equal(Object.hasOwn(payload, "authEnabled"), false);
+  assert.deepEqual(payload.imageCompression, {
+    enabled: true,
+    quality: 90,
+    maxWidth: 1000,
+  });
+});
+
+test("upload manual nao existe mais na API", async () => {
+  const response = await fetch(`${baseUrl}/api/upload`, {
+    method: "POST",
+  });
+
+  assert.equal(response.status, 404);
 });
 
 test("API bloqueia excesso de requisicoes", async () => {

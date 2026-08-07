@@ -1,7 +1,7 @@
 {
   "name": "storagemarketplace",
   "version": "1.0.0",
-  "description": "Painel local para enviar imagens ao Google Cloud Storage e exportar links para marketplace",
+  "description": "Painel para importar imagens da VTEX no Google Cloud Storage e exportar links para marketplace",
   "main": "src/server.js",
   "scripts": {
     "build": "node -e \"console.log('No frontend build step required for Netlify')\"",
@@ -12,7 +12,7 @@
   },
   "keywords": [
     "google-cloud-storage",
-    "upload",
+    "vtex",
     "csv",
     "marketplace"
   ],
@@ -24,7 +24,6 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.6.2",
-    "multer": "^2.2.0",
     "serverless-http": "^4.0.0",
     "sharp": "^0.35.3"
   },

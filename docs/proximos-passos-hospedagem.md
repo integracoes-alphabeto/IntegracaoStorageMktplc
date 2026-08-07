@@ -1,6 +1,6 @@
 # Proximos passos para Git e hospedagem
 
-Atualizado em 2026-08-06.
+Atualizado em 2026-08-07.
 
 ## Estado atual do projeto
 
@@ -9,6 +9,8 @@ Atualizado em 2026-08-06.
 - O app ja respeita `PORT`, entao funciona em plataformas que injetam a porta automaticamente.
 - A pasta `secrets/` foi colocada no `.gitignore` para evitar versionar a chave do Google Cloud.
 - O Basic Auth foi removido do codigo em 2026-08-06; a interface e as APIs ficam abertas para quem tiver acesso a URL.
+- Desde 2026-08-07, a unica entrada de imagens e a importacao por SKU da VTEX; o upload manual e `/api/upload` foram removidos.
+- A compressao padrao esta ativa com qualidade 90 e largura maxima de 1000 px.
 
 ## Diagnostico de producao em 2026-08-06
 
@@ -19,7 +21,7 @@ Concluido no codigo local:
 - dependencias atualizadas para eliminar os alertas de seguranca de severidade alta encontrados no `npm audit`;
 - limite de 60 requisicoes por minuto configurado no Express para `/api`, alem da declaracao nativa da Netlify para a Function;
 - identificacao do cliente no limitador baseada primeiro nos headers de IP enviados pela Netlify, com fallback seguro para execucao local;
-- cabecalhos de seguranca configurados no `netlify.toml` e teto recomendado do upload web reduzido para 100 arquivos por requisicao;
+- cabecalhos de seguranca configurados no `netlify.toml`;
 - binarios Linux x64 do `sharp` incluidos explicitamente no bundle da Function para permitir deploy feito a partir de macOS;
 - build e verificacao de sintaxe preparados para a validacao final.
 - validacao local conectada ao ambiente atual: `/api/config` respondeu `200`, `ready: true`, `vtexEnabled: true`, nenhuma variavel obrigatoria ausente e `/api/folders` listou 24 pastas.
@@ -28,7 +30,7 @@ Estado validado em producao em 2026-08-06:
 
 - `https://integracao-storage-mktplc.netlify.app/` responde `200` sem solicitar login;
 - `/api/health`, `/api/config` e `/api/folders` respondem `200` sem autenticacao;
-- `/api/config` mostra `ready: true`, `vtexEnabled: true`, `credentialMode: inline`, `MAX_FILES_PER_UPLOAD=100`, nenhuma variavel obrigatoria ausente e nao publica mais `authEnabled`;
+- `/api/config` mostra `ready: true`, `vtexEnabled: true`, `credentialMode: inline`, nenhuma variavel obrigatoria ausente e nao publica mais `authEnabled`;
 - a listagem retornou 24 pastas do bucket;
 - a chave e o token VTEX do ambiente local foram sincronizados como segredos no contexto `production` da Netlify depois que o teste inicial identificou credenciais remotas antigas;
 - uma importacao real do SKU `127328` retornou `201`, encontrou, baixou, comprimiu e enviou 5 imagens sem avisos;
@@ -40,7 +42,7 @@ Estado validado em producao em 2026-08-06:
 Proximos cuidados operacionais:
 
 1. A URL agora e publica. Qualquer visitante pode listar/criar pastas e gravar imagens, dentro dos limites configurados; monitore acessos e custos.
-2. Monitorar a protecao contra abuso: limite de 60 requisicoes por minuto por instancia/IP e no maximo 100 arquivos por upload web. Como Functions podem escalar horizontalmente, esse limitador nao substitui WAF/rate limit centralizado para cenarios de alto risco.
+2. Monitorar a protecao contra abuso: limite de 60 requisicoes por minuto por instancia/IP. Como Functions podem escalar horizontalmente, esse limitador nao substitui WAF/rate limit centralizado para cenarios de alto risco.
 3. Para lotes grandes e progresso confiavel, usar o script de terminal ou migrar a API para um Web Service Node persistente.
 4. Configurar alertas de erro e custo e manter um procedimento de rotacao da service account.
 5. Acompanhar a atualizacao do `@google-cloud/storage`: o `npm audit` ainda reporta um alerta moderado transitivo em `uuid`, sem atualizacao direta segura indicada para a versao atual do SDK.
@@ -49,7 +51,7 @@ Proximos cuidados operacionais:
 
 Para este projeto, o caminho mais simples e hospedar como Web Service Node.js em Render ou Railway.
 
-Vercel e Netlify sao melhores para frontends estaticos e funcoes pequenas. Aqui o app processa upload de imagens, usa `sharp`, recebe arquivos com `multer` e conversa com Google Cloud Storage, entao um processo Node persistente tende a ser mais previsivel.
+Vercel e Netlify sao melhores para frontends estaticos e funcoes pequenas. Aqui o app baixa e processa imagens da VTEX com `sharp` antes de grava-las no Google Cloud Storage, entao um processo Node persistente tende a ser mais previsivel para lotes grandes.
 
 Referencias oficiais:
 
@@ -109,17 +111,17 @@ A Netlify suporta Express usando **Netlify Functions**. Nesse modelo, o app Expr
 
 Para este projeto especifico, existem tres pontos de atencao:
 
-1. O upload usa `multer.memoryStorage()`, entao os arquivos entram na memoria da funcao.
+1. A funcao baixa as imagens da VTEX antes de envia-las ao bucket.
 2. O processamento usa `sharp`, que consome CPU/memoria e pode sofrer em lotes grandes.
-3. O progresso de tarefas fica em memoria no `src/services/tasks.js`; em ambiente serverless, uma chamada de upload e outra chamada de consulta em `/api/tasks/:taskId` podem cair em instancias diferentes ou em execucoes separadas.
+3. O progresso de tarefas fica em memoria no `src/services/tasks.js`; em ambiente serverless, a importacao e a consulta em `/api/tasks/:taskId` podem cair em instancias diferentes ou em execucoes separadas.
 
-Conclusao: **Netlify e possivel, mas exige adaptacao**. Eu nao recomendaria como primeira opcao para manter o fluxo atual de upload em lote e progresso em tela.
+Conclusao: **Netlify atende importacoes pequenas e medias, mas exige cautela com lotes grandes e progresso em tela**.
 
 Se quisermos usar Netlify mesmo assim, o caminho mais seguro seria:
 
-1. Hospedar o frontend estatico (`public/`) na Netlify.
-2. Manter a API de upload em Render, Railway, DigitalOcean App Platform ou VPS.
-3. Ou refatorar o backend para Netlify Functions, reduzindo tamanho/lote de upload e trocando o progresso em memoria por armazenamento externo, como banco, fila ou Netlify Blobs.
+1. Manter o frontend estatico (`public/`) na Netlify.
+2. Para lotes grandes, usar o script de terminal ou manter a API em Render, Railway, DigitalOcean App Platform ou VPS.
+3. Se o volume crescer, trocar o progresso em memoria por armazenamento externo, como banco, fila ou Netlify Blobs.
 
 Referencias oficiais:
 
@@ -253,13 +255,14 @@ GCS_PUBLIC_BASE_URL=https://storage.googleapis.com/mktplacealpha
 GCS_MAKE_PUBLIC=false
 GCS_SIGNED_URL_DAYS=7
 GCS_DEFAULT_PREFIX=produtos
-MAX_FILES_PER_UPLOAD=100
-MAX_FILE_SIZE_MB=20
 API_RATE_LIMIT_PER_MINUTE=60
 UPLOAD_CONCURRENCY=3
 GCS_UPLOAD_TIMEOUT_MS=0
 GCS_UPLOAD_RETRY_LIMIT=5
 GCS_RESUMABLE_UPLOAD_MIN_MB=0
+IMAGE_COMPRESSION_ENABLED=true
+IMAGE_QUALITY=90
+IMAGE_MAX_WIDTH=1000
 VTEX_ACCOUNT_NAME=alphabeto
 VTEX_API_BASE_URL=https://alphabeto.vtexcommercestable.com.br
 VTEX_API_APP_KEY=preencher
@@ -299,7 +302,7 @@ Start Command: npm start
 - A tela principal abre sem solicitar usuario e senha.
 - `/api/config` responde sem autenticacao e mostra `ready: true`.
 - A listagem de pastas carrega sem erro.
-- O upload de uma imagem pequena funciona.
+- Uma importacao pequena por SKU da VTEX funciona com compressao 90/1000.
 - O link gerado abre em aba anonima.
 - A busca por SKU da VTEX funciona depois de preencher `VTEX_API_APP_KEY` e `VTEX_API_APP_TOKEN`.
 
@@ -340,7 +343,7 @@ Registro de 2026-06-10:
 - **Bloqueador de seguranca:** sem login, qualquer pessoa com a URL pode listar pastas, criar pastas, importar imagens da VTEX e gravar arquivos no bucket. Para producao publica, restrinja o acesso na camada de infraestrutura (por exemplo, rede privada, VPN, allowlist ou proxy corporativo) ou aceite explicitamente esse risco.
 - Remover `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` do ambiente da hospedagem depois do deploy; o codigo nao usa mais essas variaveis.
 - Revisar permissoes da service account para garantir acesso apenas ao bucket necessario.
-- Avaliar limite real de upload da plataforma escolhida; o deploy web usa `MAX_FILES_PER_UPLOAD=100` e lotes maiores devem usar o script de terminal.
+- Avaliar o volume real da importacao VTEX; lotes grandes devem usar o script de terminal.
 - Criar um dominio proprio depois que o deploy inicial estiver validado.
 - Criar rotina de backup/rotacao da chave do Google Cloud se a chave atual ja tiver sido compartilhada fora do ambiente seguro.
 - `VTEX_MAX_EXPORT_SKUS` vazio significa sem limite artificial de SKUs no app; use um numero positivo apenas se quiser rodar um piloto limitado.
