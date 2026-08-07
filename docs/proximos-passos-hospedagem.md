@@ -39,6 +39,15 @@ Estado validado em producao em 2026-08-06:
 - `APP_BASIC_AUTH_USER` e `APP_BASIC_AUTH_PASSWORD` foram removidas do ambiente Netlify;
 - o projeto Netlify nao possui deploy continuo conectado ao GitHub; as publicacoes de producao deste ciclo foram feitas pelo Netlify CLI autenticado.
 
+Estado validado em producao em 2026-08-07:
+
+- o deploy `6a75df98fe45876d0798e7d1` foi publicado em `https://integracao-storage-mktplc.netlify.app`;
+- a interface publica oferece somente a importacao por SKU da VTEX e nao possui seletor de arquivo nem fluxo de upload manual;
+- `/api/config` responde `ready: true`, `vtexEnabled: true` e `imageCompression` com `enabled: true`, `quality: 90` e `maxWidth: 1000`;
+- a resposta de configuracao nao expoe mais `maxFilesPerUpload` nem `maxFileSizeMb`, e `POST /api/upload` responde `404`;
+- uma importacao real do SKU `127328` retornou `201`, processou 5 de 5 imagens sem avisos e gerou todas com largura de 1000 px;
+- os 5 objetos usados no teste foram excluidos individualmente, e a consulta final confirmou zero objetos restantes no prefixo temporario.
+
 Proximos cuidados operacionais:
 
 1. A URL agora e publica. Qualquer visitante pode listar/criar pastas e gravar imagens, dentro dos limites configurados; monitore acessos e custos.
