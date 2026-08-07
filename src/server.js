@@ -1,7 +1,6 @@
 const path = require("path");
 const express = require("express");
 const { ipKeyGenerator, rateLimit } = require("express-rate-limit");
-const multer = require("multer");
 const { appConfig, normalizeSingleFolder } = require("./config");
 const { createFolder, listFiles, listFolders, uploadImages } = require("./services/storage");
 const { completeTask, failTask, getTask, startTask, updateTask } = require("./services/tasks");
@@ -27,8 +26,6 @@ function buildConfigResponse() {
     credentialError: appConfig.credentialError,
     urlMode: appConfig.urlMode,
     makePublic: appConfig.makePublic,
-    maxFilesPerUpload: appConfig.maxFilesPerUpload,
-    maxFileSizeMb: appConfig.maxFileSizeMb,
     apiRateLimitPerMinute: appConfig.apiRateLimitPerMinute,
     uploadConcurrency: appConfig.uploadConcurrency,
     uploadRetryLimit: appConfig.uploadRetryLimit,
@@ -91,24 +88,6 @@ function reportTaskProgress(taskId, progress) {
   });
 }
 
-function createUploadMiddleware() {
-  return multer({
-    storage: multer.memoryStorage(),
-    limits: {
-      files: appConfig.maxFilesPerUpload,
-      fileSize: appConfig.maxFileSizeMb * 1024 * 1024,
-    },
-    fileFilter: (_request, file, callback) => {
-      if (file.mimetype.startsWith("image/")) {
-        callback(null, true);
-        return;
-      }
-
-      callback(new Error("Somente arquivos de imagem sao aceitos."));
-    },
-  });
-}
-
 function createApiRateLimiter() {
   return rateLimit({
     windowMs: 60 * 1000,
@@ -133,7 +112,6 @@ function createApiRateLimiter() {
 
 function createApp() {
   const app = express();
-  const upload = createUploadMiddleware();
 
   app.set("trust proxy", 1);
   app.use("/api", createApiRateLimiter());
@@ -313,73 +291,11 @@ function createApp() {
     }
   });
 
-  app.post(
-    "/api/upload",
-    upload.array("images", appConfig.maxFilesPerUpload),
-    async (request, response, next) => {
-      const taskId = String(request.body?.taskId || "").trim();
-
-      try {
-        if (!request.files?.length) {
-          response.status(400).json({
-            message: "Selecione ao menos uma imagem para enviar.",
-          });
-          return;
-        }
-
-        const prefix = resolveRequestedFolder(request);
-        const compressionOptions = resolveCompressionOptions(request);
-
-        startTask(taskId, "upload", {
-          stage: "preparing",
-          detail: "Recebendo e processando imagens.",
-        });
-
-        const result = await uploadImages(request.files, prefix, {
-          compressionOptions,
-          onProgress: (progress) => {
-            updateTask(taskId, {
-              status: "running",
-              percent: progress.percent,
-              stage: progress.stage,
-              detail: progress.detail,
-              completedItems: progress.completedItems,
-              totalItems: progress.totalItems,
-            });
-          },
-        });
-
-        completeTask(taskId, {
-          detail: `${result.files.length} imagem(ns) enviadas com sucesso.`,
-          completedItems: result.files.length,
-          totalItems: request.files.length,
-        });
-
-        response.status(201).json(result);
-      } catch (error) {
-        failTask(taskId, error);
-        next(error);
-      }
-    }
-  );
-
   app.get(/^\/(?!api).*/, (_request, response) => {
     response.sendFile(path.join(publicDirectory, "index.html"));
   });
 
   app.use((error, _request, response, _next) => {
-    if (error instanceof multer.MulterError) {
-      const message =
-        error.code === "LIMIT_FILE_SIZE"
-          ? `Cada arquivo pode ter no maximo ${appConfig.maxFileSizeMb} MB.`
-          : error.code === "LIMIT_FILE_COUNT"
-            ? `Envie no maximo ${appConfig.maxFilesPerUpload} arquivos por vez.`
-            : error.message;
-
-      response.status(400).json({ message });
-      return;
-    }
-
     response.status(error.statusCode || error.status || 500).json({
       message: error.message || "Ocorreu um erro inesperado ao processar a solicitacao.",
     });

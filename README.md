@@ -1,10 +1,11 @@
 # Bucket Image Desk
 
-Painel local para enviar imagens ao Google Cloud Storage, listar os arquivos ja enviados e exportar um CSV com os links gerados.
+Painel para importar imagens da VTEX para o Google Cloud Storage, listar os arquivos e exportar um CSV com os links gerados.
 
 ## O que este app faz
 
-- envia varias imagens de uma vez para uma pasta do bucket
+- importa fotos da VTEX por SKU para uma pasta do bucket
+- comprime as imagens por padrao com qualidade 90 e largura maxima de 1000 px
 - cria novas pastas no bucket direto pela interface
 - mostra as pastas ja encontradas para selecao rapida
 - gera links publicos ou assinados, de acordo com a configuracao
@@ -47,17 +48,17 @@ O projeto consegue buscar as imagens direto do endpoint de arquivos do SKU na VT
 - ordenar os links pela posicao retornada pela VTEX
 - exportar uma linha por SKU
 
-Fluxo:
+Fluxo unico:
 
-1. use a area `Buscar VTEX`
+1. escolha a pasta do bucket
 2. cole uma lista de SKUs
-3. clique em `Buscar fotos na VTEX`
+3. clique em `Importar fotos da VTEX`
 4. revise os links encontrados
 5. exporte o CSV com uma linha por SKU
 
-## Padrao do nome do arquivo
+## Padrao do nome do arquivo gerado
 
-Salve suas imagens neste formato:
+As imagens importadas sao organizadas neste formato:
 
 - `51687_1.jpg`
 - `51687_2.jpg`
@@ -68,7 +69,7 @@ Regra:
 - o que vem antes do `_` vira `sku`
 - o que vem depois do `_` vira `position`
 
-Esse preenchimento e automatico na tela e no CSV exportado.
+Esse preenchimento e automatico durante a importacao VTEX e no CSV exportado. O projeto nao oferece upload manual pela interface ou pela API.
 
 ## Rodando o projeto
 

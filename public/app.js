@@ -2,20 +2,15 @@ const state = {
   config: null,
   files: [],
   folders: [],
-  selectedFiles: [],
   runtimeWarnings: [],
   compressionInitialized: false,
   loadedPrefix: "",
   filesSource: "bucket",
-  sourceMode: "upload",
-  lastIngressMode: "",
   pollers: {
-    upload: null,
     vtex: null,
   },
   busy: {
     controls: false,
-    upload: false,
     vtex: false,
   },
 };
@@ -41,11 +36,6 @@ const elements = {
   compressionEnabledInput: document.querySelector("#compression-enabled-input"),
   compressionQualityInput: document.querySelector("#compression-quality-input"),
   compressionMaxWidthInput: document.querySelector("#compression-max-width-input"),
-  sourceTabUpload: document.querySelector("#source-tab-upload"),
-  sourceTabVtex: document.querySelector("#source-tab-vtex"),
-  sourcePanelUpload: document.querySelector("#source-panel-upload"),
-  sourcePanelVtex: document.querySelector("#source-panel-vtex"),
-  sourceTabs: [...document.querySelectorAll("[data-source-mode]")],
   journeyNextButton: document.querySelector("#journey-next-button"),
   nextStepLabel: document.querySelector("#next-step-label"),
   flowHeadline: document.querySelector("#flow-headline"),
@@ -63,22 +53,12 @@ const elements = {
   },
   vtexSkusInput: document.querySelector("#vtex-skus-input"),
   vtexSearchButton: document.querySelector("#vtex-search-button"),
-  fileInput: document.querySelector("#file-input"),
-  uploadButton: document.querySelector("#upload-button"),
-  selectedFiles: document.querySelector("#selected-files"),
-  pendingList: document.querySelector("#pending-list"),
-  dropzone: document.querySelector("#dropzone"),
   filesTableBody: document.querySelector("#files-table-body"),
   controlsProgressCard: document.querySelector("#controls-progress-card"),
   controlsProgressLabel: document.querySelector("#controls-progress-label"),
   controlsProgressValue: document.querySelector("#controls-progress-value"),
   controlsProgressFill: document.querySelector("#controls-progress-fill"),
   controlsProgressDetail: document.querySelector("#controls-progress-detail"),
-  uploadProgressCard: document.querySelector("#upload-progress-card"),
-  uploadProgressLabel: document.querySelector("#upload-progress-label"),
-  uploadProgressValue: document.querySelector("#upload-progress-value"),
-  uploadProgressFill: document.querySelector("#upload-progress-fill"),
-  uploadProgressDetail: document.querySelector("#upload-progress-detail"),
   vtexProgressCard: document.querySelector("#vtex-progress-card"),
   vtexProgressLabel: document.querySelector("#vtex-progress-label"),
   vtexProgressValue: document.querySelector("#vtex-progress-value"),
@@ -118,13 +98,6 @@ const progress = {
     elements.controlsProgressFill,
     elements.controlsProgressDetail
   ),
-  upload: createProgressCard(
-    elements.uploadProgressCard,
-    elements.uploadProgressLabel,
-    elements.uploadProgressValue,
-    elements.uploadProgressFill,
-    elements.uploadProgressDetail
-  ),
   vtex: createProgressCard(
     elements.vtexProgressCard,
     elements.vtexProgressLabel,
@@ -156,12 +129,6 @@ function escapeHtml(value) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function scaleProgress(value, rangeStart, rangeEnd) {
-  const safeValue = Math.max(0, Math.min(100, Number(value) || 0));
-
-  return rangeStart + ((rangeEnd - rangeStart) * safeValue) / 100;
 }
 
 function normalizeSegment(value) {
@@ -196,28 +163,6 @@ function normalizeSingleFolder(value, { allowEmpty = true } = {}) {
   }
 
   return normalizedValue;
-}
-
-function parseFileNameConvention(fileName) {
-  const baseName = String(fileName || "").trim().replace(/\.[^.]+$/, "");
-  const match = /^([^_]+)_(.+)$/.exec(baseName);
-
-  if (!match) {
-    return {
-      sku: "",
-      position: "",
-      detected: false,
-    };
-  }
-
-  const rawPosition = match[2].trim();
-  const parsedPosition = Number(rawPosition);
-
-  return {
-    sku: match[1].trim(),
-    position: Number.isFinite(parsedPosition) ? parsedPosition : "",
-    detected: true,
-  };
 }
 
 function humanizeTaskStage(stage, fallback) {
@@ -319,7 +264,7 @@ function setCurrentPrefix(prefix) {
 
 function updateCompressionFieldsState() {
   const enabled = elements.compressionEnabledInput.checked;
-  const canEdit = !state.busy.upload && !state.busy.vtex;
+  const canEdit = !state.busy.vtex;
 
   elements.compressionEnabledInput.disabled = false;
   elements.compressionQualityInput.disabled = !canEdit || !enabled;
@@ -334,16 +279,16 @@ function applyCompressionDefaults() {
   const defaults = state.config.imageCompression;
 
   elements.compressionEnabledInput.checked = Boolean(defaults.enabled);
-  elements.compressionQualityInput.value = String(defaults.quality ?? 82);
-  elements.compressionMaxWidthInput.value = String(defaults.maxWidth ?? 1600);
+  elements.compressionQualityInput.value = String(defaults.quality ?? 90);
+  elements.compressionMaxWidthInput.value = String(defaults.maxWidth ?? 1000);
   state.compressionInitialized = true;
 }
 
 function getCompressionState({ quiet = true } = {}) {
   const defaults = state.config?.imageCompression || {
     enabled: true,
-    quality: 82,
-    maxWidth: 1600,
+    quality: 90,
+    maxWidth: 1000,
   };
   const enabled = elements.compressionEnabledInput.checked;
   const rawQuality = elements.compressionQualityInput.value.trim();
@@ -449,42 +394,6 @@ function updateSummary() {
   elements.serverExportLink.href = `/api/export.csv?prefix=${encodeURIComponent(exportPrefix)}`;
 }
 
-function renderPendingFiles() {
-  if (!state.selectedFiles.length) {
-    elements.selectedFiles.textContent = "Nenhum arquivo selecionado.";
-    elements.pendingList.innerHTML = "";
-    return;
-  }
-
-  const totalSize = state.selectedFiles.reduce((sum, file) => sum + file.size, 0);
-  const validCount = state.selectedFiles.filter((file) => parseFileNameConvention(file.name).detected).length;
-  const invalidCount = state.selectedFiles.length - validCount;
-  const validityText = invalidCount
-    ? `${validCount} no padrao • ${invalidCount} fora do padrao`
-    : `${validCount} no padrao SKU_ORDEM`;
-
-  elements.selectedFiles.innerHTML = `
-    <strong>${state.selectedFiles.length}</strong> imagem(ns) prontas • ${formatSize(totalSize)} • ${validityText}
-  `;
-
-  elements.pendingList.innerHTML = state.selectedFiles
-    .map((file) => {
-      const parsedName = parseFileNameConvention(file.name);
-      const descriptor = parsedName.detected
-        ? `SKU ${escapeHtml(parsedName.sku)} • ordem ${escapeHtml(parsedName.position)}`
-        : "Nome fora do padrao SKU_ORDEM";
-
-      return `
-        <li>
-          <strong>${escapeHtml(file.name)}</strong>
-          <small>${descriptor}</small>
-          <small>${formatSize(file.size)}</small>
-        </li>
-      `;
-    })
-    .join("");
-}
-
 function renderDetectedValue(value, emptyLabel) {
   const hasValue = value !== "" && value !== null && value !== undefined;
 
@@ -552,7 +461,7 @@ function renderTable() {
     elements.filesTableBody.innerHTML = `
       <tr>
         <td colspan="5" class="empty-state">
-          Assim que voce enviar imagens ou importar fotos da VTEX, os links aparecem aqui.
+          Assim que voce importar fotos da VTEX, os links aparecem aqui.
         </td>
       </tr>
     `;
@@ -599,16 +508,6 @@ function renderTable() {
       `;
     })
     .join("");
-}
-
-function renderSourceMode() {
-  const isUpload = state.sourceMode === "upload";
-
-  elements.sourceTabUpload.classList.toggle("is-active", isUpload);
-  elements.sourceTabVtex.classList.toggle("is-active", !isUpload);
-  elements.sourcePanelUpload.hidden = !isUpload;
-  elements.sourcePanelVtex.hidden = isUpload;
-  elements.sourceSummaryBadge.textContent = isUpload ? "Upload manual" : "VTEX por SKU";
 }
 
 function getWorkflowState() {
@@ -694,7 +593,7 @@ function renderWorkflowState() {
       ? formatCount(state.files.length, "link", "links")
       : formatCount(state.files.length, "imagem", "imagens");
 
-  renderSourceMode();
+  elements.sourceSummaryBadge.textContent = "VTEX por SKU";
   updateCompressionFieldsState();
 
   renderJourneyStep("folder", flow.folderReady ? "done" : "current", flow.folderReady ? "Pronto" : "Aberto");
@@ -711,14 +610,7 @@ function renderWorkflowState() {
   elements.createFolderButton.disabled = state.busy.controls || !flow.hasConfig;
   elements.reloadFoldersButton.disabled = state.busy.controls || !flow.hasConfig;
 
-  elements.fileInput.disabled = state.busy.upload;
-  elements.dropzone.classList.toggle("is-disabled", state.busy.upload);
-  elements.uploadButton.disabled = state.busy.upload || !state.selectedFiles.length;
   elements.vtexSearchButton.disabled = state.busy.vtex || !state.config?.vtexEnabled;
-
-  elements.sourceTabs.forEach((tab) => {
-    tab.disabled = false;
-  });
 
   const hasAnyFile = state.files.length > 0;
   const canUseBucketExport = hasAnyFile && state.filesSource !== "vtex";
@@ -860,63 +752,8 @@ function startTaskPolling(key, taskId, onUpdate) {
   tick();
 }
 
-function parseXhrJson(xhr) {
-  if (xhr.response && typeof xhr.response === "object") {
-    return xhr.response;
-  }
-
-  if (!xhr.responseText) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(xhr.responseText);
-  } catch (_error) {
-    return null;
-  }
-}
-
-function sendMultipartWithProgress(url, formData, onUploadProgress) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-
-    xhr.open("POST", url);
-    xhr.responseType = "json";
-
-    xhr.upload.addEventListener("progress", (event) => {
-      if (typeof onUploadProgress === "function") {
-        onUploadProgress(event);
-      }
-    });
-
-    xhr.addEventListener("load", () => {
-      const payload = parseXhrJson(xhr);
-
-      if (xhr.status >= 200 && xhr.status < 300) {
-        resolve(payload || {});
-        return;
-      }
-
-      reject(new Error(payload?.message || "Falha ao enviar as imagens para o servidor."));
-    });
-
-    xhr.addEventListener("error", () => {
-      reject(
-        new Error("Nao foi possivel conectar ao servidor. Confirme que ele esta rodando com npm run dev.")
-      );
-    });
-
-    xhr.send(formData);
-  });
-}
-
 function setControlsBusy(isBusy) {
   state.busy.controls = isBusy;
-  renderWorkflowState();
-}
-
-function setUploadBusy(isBusy) {
-  state.busy.upload = isBusy;
   renderWorkflowState();
 }
 
@@ -970,7 +807,6 @@ async function loadConfig() {
     state.config = await fetchJson("/api/config");
     report(80, "Aplicando configuracao na interface.");
     updateConfigPanel();
-    renderPendingFiles();
     updateSummary();
     renderFolders();
     renderWorkflowState();
@@ -1110,8 +946,6 @@ async function fetchVtexImages() {
     const compression = getCompressionState({ quiet: false });
     const taskId = createTaskId();
 
-    state.lastIngressMode = "vtex";
-    state.sourceMode = "vtex";
     renderWorkflowState();
 
     setVtexBusy(true);
@@ -1178,123 +1012,6 @@ async function fetchVtexImages() {
     setResultMessage(error.message, "error");
   } finally {
     setVtexBusy(false);
-  }
-}
-
-function setSelectedFiles(fileList) {
-  state.selectedFiles = Array.from(fileList || []);
-  renderPendingFiles();
-  renderWorkflowState();
-}
-
-async function uploadSelectedFiles() {
-  if (!state.config?.ready) {
-    setResultMessage("A configuracao do Google Cloud ainda nao esta pronta.", "error");
-    return;
-  }
-
-  if (!state.selectedFiles.length) {
-    setResultMessage("Selecione pelo menos uma imagem para enviar.", "error");
-    return;
-  }
-
-  try {
-    const prefix = getResolvedPrefix();
-    const compression = getCompressionState({ quiet: false });
-    const taskId = createTaskId();
-    const formData = new FormData();
-    const progressState = {
-      browserPercent: 0,
-      task: null,
-    };
-
-    state.lastIngressMode = "upload";
-    state.sourceMode = "upload";
-
-    state.selectedFiles.forEach((file) => {
-      formData.append("images", file);
-    });
-    formData.append("prefix", prefix);
-    formData.append("taskId", taskId);
-    formData.append("compressionEnabled", String(compression.compressionEnabled));
-    formData.append("compressionQuality", String(compression.compressionQuality));
-    formData.append("compressionMaxWidth", String(compression.compressionMaxWidth));
-
-    function renderUploadProgress() {
-      const browserProgress = scaleProgress(progressState.browserPercent, 0, 28);
-
-      if (!progressState.task) {
-        progress.upload.update({
-          percent: browserProgress,
-          labelText: "Recebendo arquivos no servidor",
-          detailText: `Transferindo ${state.selectedFiles.length} imagem(ns) do navegador.`,
-        });
-        return;
-      }
-
-      progress.upload.update({
-        percent: Math.max(browserProgress, scaleProgress(progressState.task.percent, 28, 100)),
-        labelText: humanizeTaskStage(progressState.task.stage, "Processando upload"),
-        detailText: progressState.task.detail || "Enviando imagens ao storage.",
-        tone:
-          progressState.task.status === "failed"
-            ? "error"
-            : progressState.task.status === "completed"
-              ? "complete"
-              : "running",
-      });
-    }
-
-    setUploadBusy(true);
-    renderWorkflowState();
-    progress.upload.update({
-      percent: 0,
-      labelText: "Iniciando upload",
-      detailText: `Preparando ${state.selectedFiles.length} imagem(ns) para envio.`,
-    });
-    setResultMessage("Enviando imagens para o bucket...");
-
-    startTaskPolling("upload", taskId, (task) => {
-      progressState.task = task;
-      renderUploadProgress();
-    });
-
-    const result = await sendMultipartWithProgress("/api/upload", formData, (event) => {
-      if (!event.lengthComputable) {
-        return;
-      }
-
-      progressState.browserPercent = (event.loaded / event.total) * 100;
-      renderUploadProgress();
-    });
-
-    stopTaskPolling("upload");
-    progress.upload.update({
-      percent: 100,
-      labelText: "Upload concluido",
-      detailText: `${result.files.length} imagem(ns) enviadas para ${result.prefix}.`,
-      tone: "complete",
-    });
-
-    state.selectedFiles = [];
-    elements.fileInput.value = "";
-    renderPendingFiles();
-    addRuntimeWarnings(result.warnings);
-    await refreshWorkspaceData();
-    setResultMessage(`${result.files.length} imagem(ns) enviadas para ${result.prefix}.`);
-    scrollToStep("review");
-  } catch (error) {
-    stopTaskPolling("upload");
-    progress.upload.update({
-      percent: 100,
-      labelText: "Falha no upload",
-      detailText: error.message,
-      tone: "error",
-    });
-    renderPendingFiles();
-    setResultMessage(error.message, "error");
-  } finally {
-    setUploadBusy(false);
   }
 }
 
@@ -1466,16 +1183,6 @@ async function handleFolderClick(event) {
   await loadFiles({ autoAdvance: true });
 }
 
-function setSourceMode(mode, { focus = false } = {}) {
-  state.sourceMode = mode === "vtex" ? "vtex" : "upload";
-  renderSourceMode();
-  renderWorkflowState();
-
-  if (focus) {
-    scrollToStep("source");
-  }
-}
-
 function bindEvents() {
   function wrapAsync(handler) {
     return (event) => {
@@ -1504,12 +1211,6 @@ function bindEvents() {
     if (elements.serverExportLink.classList.contains("disabled")) {
       event.preventDefault();
     }
-  });
-
-  elements.sourceTabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      setSourceMode(tab.dataset.sourceMode);
-    });
   });
 
   elements.prefixInput.addEventListener("input", () => {
@@ -1590,52 +1291,14 @@ function bindEvents() {
     }
   });
 
-  elements.fileInput.addEventListener("change", (event) => {
-    setSelectedFiles(event.target.files);
-  });
-
-  elements.uploadButton.addEventListener("click", wrapAsync(uploadSelectedFiles));
   elements.folderList.addEventListener("click", wrapAsync(handleFolderClick));
   elements.filesTableBody.addEventListener("click", wrapAsync(handleTableClick));
-
-  ["dragenter", "dragover"].forEach((eventName) => {
-    elements.dropzone.addEventListener(eventName, (event) => {
-      if (state.busy.upload) {
-        return;
-      }
-
-      event.preventDefault();
-      elements.dropzone.classList.add("dragover");
-    });
-  });
-
-  ["dragleave", "drop"].forEach((eventName) => {
-    elements.dropzone.addEventListener(eventName, (event) => {
-      event.preventDefault();
-      elements.dropzone.classList.remove("dragover");
-    });
-  });
-
-  elements.dropzone.addEventListener("drop", (event) => {
-    if (state.busy.upload) {
-      return;
-    }
-
-    const imageFiles = Array.from(event.dataTransfer.files || []).filter((file) =>
-      file.type.startsWith("image/")
-    );
-
-    setSelectedFiles(imageFiles);
-  });
 }
 
 async function bootstrap() {
   progress.controls.hide();
-  progress.upload.hide();
   progress.vtex.hide();
-  renderSourceMode();
   renderConfigMessages();
-  renderPendingFiles();
   renderFolders();
   renderTable();
   updateSummary();
@@ -1646,7 +1309,7 @@ async function bootstrap() {
     await loadConfig();
     await loadFolders({ silentResult: true });
     await loadFiles({ silentResult: true });
-    setResultMessage("Fluxo pronto. Se quiser, ja posso te levar direto para a proxima etapa.");
+    setResultMessage("Fluxo VTEX pronto. Informe os SKUs para importar as imagens.");
   } catch (error) {
     setResultMessage(error.message, "error");
   }

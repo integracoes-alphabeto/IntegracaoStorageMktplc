@@ -151,8 +151,6 @@ const credentialsFile = String(
 const defaultPrefix = normalizeSingleFolder(readEnv("GCS_DEFAULT_PREFIX", "produtos"));
 const urlMode = String(readEnv("GCS_URL_MODE", "public")).toLowerCase() === "signed" ? "signed" : "public";
 const signedUrlDays = Math.max(parseNumber(readEnv("GCS_SIGNED_URL_DAYS", 7), 7), 1);
-const maxFilesPerUpload = Math.max(parseNumber(readEnv("MAX_FILES_PER_UPLOAD", 100), 100), 1);
-const maxFileSizeMb = Math.max(parseNumber(readEnv("MAX_FILE_SIZE_MB", 20), 20), 1);
 const apiRateLimitPerMinute = Math.max(
   parseNumber(readEnv("API_RATE_LIMIT_PER_MINUTE", 60), 60),
   1
@@ -168,8 +166,8 @@ const uploadRetryLimit = Math.min(
 );
 const resumableUploadMinMb = Math.max(parseNumber(readEnv("GCS_RESUMABLE_UPLOAD_MIN_MB"), 0), 0);
 const imageCompressionEnabled = parseBoolean(readEnv("IMAGE_COMPRESSION_ENABLED"), true);
-const imageQuality = Math.min(Math.max(parseNumber(readEnv("IMAGE_QUALITY"), 82), 1), 100);
-const imageMaxWidth = Math.max(parseNumber(readEnv("IMAGE_MAX_WIDTH"), 1600), 0);
+const imageQuality = Math.min(Math.max(parseNumber(readEnv("IMAGE_QUALITY", 90), 90), 1), 100);
+const imageMaxWidth = Math.max(parseNumber(readEnv("IMAGE_MAX_WIDTH", 1000), 1000), 0);
 const vtexAccountName = String(readEnv("VTEX_ACCOUNT_NAME") || readEnv("VTEX_ACCOUNT") || "alphabeto").trim();
 const vtexApiBaseUrl = String(
   readEnv("VTEX_API_BASE_URL") ||
@@ -234,8 +232,6 @@ const appConfig = {
   makePublic: parseBoolean(readEnv("GCS_MAKE_PUBLIC"), false),
   signedUrlDays,
   defaultPrefix,
-  maxFilesPerUpload,
-  maxFileSizeMb,
   apiRateLimitPerMinute,
   uploadConcurrency,
   uploadTimeoutMs,

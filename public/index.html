@@ -20,8 +20,8 @@
           <span class="eyebrow">Fluxo Guiado Para Marketplace</span>
           <h1>Uma jornada clara para organizar, comprimir e publicar imagens sem pular etapas.</h1>
           <p>
-            Escolha a pasta, valide a compressao, envie imagens ou importe fotos por SKU da VTEX e exporte o CSV no
-            final com tudo pronto para o seu painel.
+            Escolha a pasta, importe as fotos por SKU da VTEX com compressao padrao e exporte o CSV final com tudo
+            pronto para o seu painel.
           </p>
         </div>
 
@@ -80,7 +80,7 @@
                 <span class="journey-step-index">3</span>
                 <span class="journey-step-copy">
                   <strong>Origem</strong>
-                  <small>Upload local ou VTEX por SKU</small>
+                  <small>VTEX por SKU</small>
                 </span>
                 <span class="journey-step-state" data-step-state-label="source">Liberado</span>
               </button>
@@ -108,7 +108,7 @@
               </div>
               <div class="snapshot-item">
                 <span>Origem em foco</span>
-                <strong id="source-summary-badge">Upload manual</strong>
+                <strong id="source-summary-badge">VTEX por SKU</strong>
               </div>
               <div class="snapshot-item">
                 <span>Arquivos atuais</span>
@@ -197,7 +197,7 @@
               <div>
                 <span class="step-kicker">Etapa 2</span>
                 <h2>Revise a compressao antes do envio</h2>
-                <p>Defina a qualidade e a largura maxima. A altura sempre e recalculada proporcionalmente.</p>
+                <p>O padrao e qualidade 90 e largura maxima de 1000 px. A altura e recalculada proporcionalmente.</p>
               </div>
               <span class="step-chip muted">Configuracao</span>
             </div>
@@ -211,13 +211,13 @@
 
                 <label class="field">
                   <span>Qualidade</span>
-                  <input id="compression-quality-input" type="number" min="1" max="100" step="1" placeholder="82" />
+                  <input id="compression-quality-input" type="number" min="1" max="100" step="1" value="90" />
                   <small class="field-help">Quanto menor, mais leve fica o arquivo final.</small>
                 </label>
 
                 <label class="field">
                   <span>Largura maxima (px)</span>
-                  <input id="compression-max-width-input" type="number" min="0" max="10000" step="10" placeholder="1600" />
+                  <input id="compression-max-width-input" type="number" min="0" max="10000" step="10" value="1000" />
                   <small class="field-help">Use `0` para manter a largura original.</small>
                 </label>
               </div>
@@ -228,46 +228,13 @@
             <div class="step-header">
               <div>
                 <span class="step-kicker">Etapa 3</span>
-                <h2>Escolha de onde as imagens vao sair</h2>
-                <p>Voce pode fazer upload do computador ou baixar as fotos da VTEX, comprimir e subir no storage.</p>
+                <h2>Importe as imagens da VTEX</h2>
+                <p>Informe os SKUs para baixar as fotos da VTEX, comprimir e publicar no storage.</p>
               </div>
               <span class="step-chip">Execucao</span>
             </div>
 
-            <div class="source-tabs">
-              <button class="source-tab" id="source-tab-upload" type="button" data-source-mode="upload">Upload manual</button>
-              <button class="source-tab" id="source-tab-vtex" type="button" data-source-mode="vtex">
-                Importar VTEX
-              </button>
-            </div>
-
-            <div class="source-panel" id="source-panel-upload">
-              <label class="dropzone" id="dropzone">
-                <input id="file-input" type="file" accept="image/*" multiple />
-                <span class="dropzone-title">Arraste as imagens para ca</span>
-                <span class="dropzone-copy">ou clique para escolher os arquivos no computador</span>
-              </label>
-
-              <div class="upload-footer">
-                <div class="selected-files" id="selected-files">Nenhum arquivo selecionado.</div>
-                <button class="button button-primary" id="upload-button" type="button" disabled>Enviar imagens</button>
-              </div>
-
-              <div class="progress-card" id="upload-progress-card" hidden>
-                <div class="progress-head">
-                  <strong id="upload-progress-label">Preparando upload...</strong>
-                  <span id="upload-progress-value">0%</span>
-                </div>
-                <div class="progress-track">
-                  <div class="progress-fill" id="upload-progress-fill"></div>
-                </div>
-                <small id="upload-progress-detail">Aguardando.</small>
-              </div>
-
-              <ul class="pending-list" id="pending-list"></ul>
-            </div>
-
-            <div class="source-panel" id="source-panel-vtex" hidden>
+            <div class="source-panel">
               <label class="field vtex-field">
                 <span>SKUs</span>
                 <textarea
@@ -339,7 +306,7 @@
                 <tbody id="files-table-body">
                   <tr>
                     <td colspan="5" class="empty-state">
-                      Assim que voce enviar imagens ou importar fotos da VTEX, os links aparecem aqui.
+                      Assim que voce importar fotos da VTEX, os links aparecem aqui.
                     </td>
                   </tr>
                 </tbody>
