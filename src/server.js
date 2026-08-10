@@ -35,6 +35,7 @@ function buildConfigResponse() {
     vtexEnabled: appConfig.vtex.enabled,
     vtexAccountName: appConfig.vtex.accountName,
     vtexMaxSkus: appConfig.vtex.maxSkus,
+    vtexRequestBatchSize: appConfig.vtex.requestBatchSize,
     vtexRequestRetryLimit: appConfig.vtex.requestRetryLimit,
     missing: appConfig.missing,
     warnings: appConfig.warnings,

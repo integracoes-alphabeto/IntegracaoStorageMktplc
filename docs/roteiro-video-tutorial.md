@@ -46,7 +46,7 @@ Narração sugerida:
 
 Narração sugerida:
 
-> Cole os SKUs, preferencialmente um por linha, e clique no botão apenas uma vez. Para o uso diário, trabalhe com lotes de 50 a 100 SKUs e não feche a página enquanto o processamento estiver em andamento.
+> Cole os SKUs, preferencialmente um por linha, e clique no botão apenas uma vez. A lista será dividida automaticamente em lotes seguros. Para facilitar a conferência, use no máximo 100 SKUs por execução e não feche a página durante o processamento.
 
 ## Cena 5 — Revisar os links (1:50–2:25)
 
@@ -77,4 +77,3 @@ Narração sugerida:
 ## Texto para a descrição do vídeo
 
 Tutorial rápido para importar imagens por SKU da VTEX, comprimir em qualidade 90 e largura máxima de 1000 px, publicar no Storage e exportar o CSV de links.
-

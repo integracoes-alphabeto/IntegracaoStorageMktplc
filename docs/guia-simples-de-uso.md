@@ -43,7 +43,7 @@ A altura é ajustada proporcionalmente. Só altere esses valores quando houver u
 
 O sistema também aceita SKUs separados por espaço, vírgula, ponto e vírgula ou tabulação. SKUs repetidos dentro da mesma lista são removidos automaticamente.
 
-Não existe um limite artificial configurado. Para reduzir o risco de timeout, processe lotes de **50 a 100 SKUs por vez**. Use lotes menores quando os produtos tiverem muitas fotos.
+Não existe um limite artificial configurado. A interface divide automaticamente a lista em lotes internos de até **3 SKUs por requisição**, evitando o limite de tempo da Netlify. Para facilitar a conferência operacional, cole no máximo **100 SKUs por execução**.
 
 ## Passo 4 — Conferir o resultado
 
@@ -70,7 +70,7 @@ Exemplo de nome: `links-inverno26-2026-08-07.csv`.
 
 - Confirme a pasta ativa antes de cada lote.
 - Mantenha a compressão em qualidade 90 e 1000 px.
-- Trabalhe com 50–100 SKUs por lote.
+- Cole no máximo 100 SKUs por execução; o sistema fará os lotes técnicos automaticamente.
 - Não clique duas vezes no botão de importação.
 - Não atualize nem feche a página durante o processamento.
 - Não repita um lote concluído sem verificar o Storage: uma nova execução pode criar imagens duplicadas.
@@ -105,4 +105,3 @@ Pare novas importações nessa pasta e identifique qual lote foi repetido. Não 
 - [ ] Quantidade de imagens conferida.
 - [ ] CSV exportado e salvo.
 - [ ] SKUs com falha separados para uma nova tentativa.
-
