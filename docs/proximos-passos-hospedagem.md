@@ -1,6 +1,6 @@
 # Proximos passos para Git e hospedagem
 
-Atualizado em 2026-08-07.
+Atualizado em 2026-08-10.
 
 ## Estado atual do projeto
 
@@ -11,6 +11,8 @@ Atualizado em 2026-08-07.
 - O Basic Auth foi removido do codigo em 2026-08-06; a interface e as APIs ficam abertas para quem tiver acesso a URL.
 - Desde 2026-08-07, a unica entrada de imagens e a importacao por SKU da VTEX; o upload manual e `/api/upload` foram removidos.
 - A compressao padrao esta ativa com qualidade 90 e largura maxima de 1000 px.
+- Desde 2026-08-10, listas VTEX sao divididas automaticamente em lotes de 3 SKUs por requisicao para respeitar o limite sincrono de 60 segundos da Netlify; o total colado continua sem limite artificial.
+- O polling de progresso foi removido da interface porque tarefas em memoria nao sao confiaveis entre instancias serverless e as consultas a cada 650 ms podiam atingir o rate limit.
 
 ## Diagnostico de producao em 2026-08-06
 
@@ -277,6 +279,7 @@ VTEX_API_BASE_URL=https://alphabeto.vtexcommercestable.com.br
 VTEX_API_APP_KEY=preencher
 VTEX_API_APP_TOKEN=preencher
 VTEX_MAX_EXPORT_SKUS=
+VTEX_REQUEST_BATCH_SIZE=3
 VTEX_REQUEST_CONCURRENCY=6
 VTEX_REQUEST_RETRY_LIMIT=3
 ```

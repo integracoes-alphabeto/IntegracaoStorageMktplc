@@ -6,9 +6,6 @@ const state = {
   compressionInitialized: false,
   loadedPrefix: "",
   filesSource: "bucket",
-  pollers: {
-    vtex: null,
-  },
   busy: {
     controls: false,
     vtex: false,
@@ -163,29 +160,6 @@ function normalizeSingleFolder(value, { allowEmpty = true } = {}) {
   }
 
   return normalizedValue;
-}
-
-function humanizeTaskStage(stage, fallback) {
-  const labels = {
-    querying: "Consultando dados",
-    downloading: "Baixando imagens",
-    preparing: "Preparando imagens",
-    compressing: "Comprimindo imagens",
-    uploading: "Enviando ao storage",
-    uploaded: "Finalizando upload",
-    completed: "Concluido",
-    failed: "Falha",
-  };
-
-  return labels[stage] || fallback || "Processando";
-}
-
-function createTaskId() {
-  if (window.crypto?.randomUUID) {
-    return window.crypto.randomUUID();
-  }
-
-  return `task-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
 function setResultMessage(message, tone = "info") {
@@ -642,15 +616,20 @@ async function fetchJson(url, options = {}) {
   try {
     response = await fetch(url, options);
   } catch (_error) {
-    throw new Error("Nao foi possivel conectar ao servidor. Confirme que ele esta rodando com npm run dev.");
+    throw new Error("Nao foi possivel conectar ao servidor. Verifique sua internet e tente novamente.");
   }
 
-  let data;
+  const responseText = await response.text();
+  let data = {};
 
   try {
-    data = await response.json();
+    data = responseText ? JSON.parse(responseText) : {};
   } catch (_error) {
-    throw new Error("O servidor respondeu em um formato inesperado.");
+    if (response.status === 502 || response.status === 504) {
+      throw new Error("O lote demorou alem do limite do servidor. Tente novamente com menos SKUs.");
+    }
+
+    throw new Error(`O servidor respondeu em um formato inesperado (HTTP ${response.status}).`);
   }
 
   if (!response.ok) {
@@ -660,96 +639,23 @@ async function fetchJson(url, options = {}) {
   return data;
 }
 
-async function fetchTaskSnapshot(taskId) {
-  let response;
+function parseSkuList(rawValue) {
+  const skus = String(rawValue || "")
+    .split(/[\r\n,;\t ]+/)
+    .map((value) => value.trim().replace(/^"|"$/g, ""))
+    .filter(Boolean);
 
-  try {
-    response = await fetch(`/api/tasks/${encodeURIComponent(taskId)}`);
-  } catch (_error) {
-    throw new Error("Nao foi possivel acompanhar o progresso da tarefa.");
-  }
-
-  if (response.status === 404) {
-    return null;
-  }
-
-  let data;
-
-  try {
-    data = await response.json();
-  } catch (_error) {
-    throw new Error("O servidor respondeu um progresso em formato invalido.");
-  }
-
-  if (!response.ok) {
-    throw new Error(data.message || "Falha ao consultar o progresso da tarefa.");
-  }
-
-  return data;
+  return [...new Set(skus)];
 }
 
-function stopTaskPolling(key) {
-  const currentPoller = state.pollers[key];
+function splitIntoBatches(values, batchSize) {
+  const batches = [];
 
-  if (!currentPoller) {
-    return;
+  for (let index = 0; index < values.length; index += batchSize) {
+    batches.push(values.slice(index, index + batchSize));
   }
 
-  currentPoller.active = false;
-  clearTimeout(currentPoller.timerId);
-  state.pollers[key] = null;
-}
-
-function startTaskPolling(key, taskId, onUpdate) {
-  stopTaskPolling(key);
-
-  const poller = {
-    active: true,
-    timerId: null,
-    missingCount: 0,
-  };
-
-  state.pollers[key] = poller;
-
-  async function tick() {
-    if (!poller.active) {
-      return;
-    }
-
-    try {
-      const task = await fetchTaskSnapshot(taskId);
-
-      if (!poller.active) {
-        return;
-      }
-
-      if (!task) {
-        poller.missingCount += 1;
-
-        if (poller.missingCount > 80) {
-          throw new Error("Nao foi possivel localizar a tarefa de progresso.");
-        }
-
-        poller.timerId = window.setTimeout(tick, 350);
-        return;
-      }
-
-      poller.missingCount = 0;
-      onUpdate(task);
-
-      if (task.status === "completed" || task.status === "failed") {
-        stopTaskPolling(key);
-        return;
-      }
-
-      poller.timerId = window.setTimeout(tick, 650);
-    } catch (error) {
-      stopTaskPolling(key);
-      console.error(error);
-    }
-  }
-
-  tick();
+  return batches;
 }
 
 function setControlsBusy(isBusy) {
@@ -934,9 +840,9 @@ async function fetchVtexImages() {
     return;
   }
 
-  const skusText = elements.vtexSkusInput.value.trim();
+  const skus = parseSkuList(elements.vtexSkusInput.value);
 
-  if (!skusText) {
+  if (!skus.length) {
     setResultMessage("Informe pelo menos um SKU para importar fotos da VTEX.", "error");
     return;
   }
@@ -944,7 +850,11 @@ async function fetchVtexImages() {
   try {
     const prefix = getResolvedPrefix();
     const compression = getCompressionState({ quiet: false });
-    const taskId = createTaskId();
+    const batchSize = Math.max(1, Number(state.config?.vtexRequestBatchSize) || 3);
+    const batches = splitIntoBatches(skus, batchSize);
+    const importedFiles = [];
+    const warnings = [];
+    let completedSkus = 0;
 
     renderWorkflowState();
 
@@ -952,57 +862,70 @@ async function fetchVtexImages() {
     progress.vtex.update({
       percent: 0,
       labelText: "Iniciando importacao",
-      detailText: "Preparando consulta, download e envio das fotos.",
+      detailText: `Preparando ${skus.length} SKU(s) em ${batches.length} lote(s).`,
     });
-    setResultMessage("Importando fotos da VTEX para o bucket...");
+    setResultMessage(`Importando ${skus.length} SKU(s) da VTEX em lotes seguros...`);
 
-    startTaskPolling("vtex", taskId, (task) => {
+    for (let batchIndex = 0; batchIndex < batches.length; batchIndex += 1) {
+      const batch = batches[batchIndex];
+      const batchNumber = batchIndex + 1;
+
       progress.vtex.update({
-        percent: task.percent,
-        labelText: humanizeTaskStage(task.stage, "Importando VTEX"),
-        detailText: task.detail || "Processando fotos da VTEX.",
-        tone:
-          task.status === "failed" ? "error" : task.status === "completed" ? "complete" : "running",
+        percent: Math.round((completedSkus / skus.length) * 95),
+        labelText: `Processando lote ${batchNumber} de ${batches.length}`,
+        detailText: `${completedSkus} de ${skus.length} SKU(s) concluidos.`,
       });
-    });
 
-    const result = await fetchJson("/api/vtex/images", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        taskId,
-        skusText,
-        prefix,
-        compressionEnabled: String(compression.compressionEnabled),
-        compressionQuality: String(compression.compressionQuality),
-        compressionMaxWidth: String(compression.compressionMaxWidth),
-      }),
-    });
+      let result;
 
-    stopTaskPolling("vtex");
+      try {
+        result = await fetchJson("/api/vtex/images", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            skusText: batch.join("\n"),
+            prefix,
+            compressionEnabled: String(compression.compressionEnabled),
+            compressionQuality: String(compression.compressionQuality),
+            compressionMaxWidth: String(compression.compressionMaxWidth),
+          }),
+        });
+      } catch (error) {
+        const remainingSkus = skus.slice(completedSkus);
+
+        elements.vtexSkusInput.value = remainingSkus.join("\n");
+        throw new Error(
+          `O lote ${batchNumber} de ${batches.length} falhou. ${completedSkus} SKU(s) anteriores foram concluidos. Confira o lote atual antes de tentar novamente. ${error.message}`
+        );
+      }
+
+      importedFiles.push(...(result.files || []));
+      warnings.push(...(result.warnings || []));
+      completedSkus += batch.length;
+
+      state.files = [...importedFiles];
+      state.filesSource = "vtex";
+      state.loadedPrefix = result.prefix || prefix;
+      renderTable();
+      updateSummary();
+      renderWorkflowState();
+    }
+
     progress.vtex.update({
       percent: 100,
       labelText: "Importacao concluida",
-      detailText: `${result.files.length} imagem(ns) importadas para ${result.prefix}.`,
+      detailText: `${importedFiles.length} imagem(ns) de ${skus.length} SKU(s) importadas para ${prefix}.`,
       tone: "complete",
     });
 
-    state.files = result.files || [];
-    state.filesSource = "bucket";
-    state.loadedPrefix = result.prefix || prefix;
-    renderTable();
-    updateSummary();
-    renderWorkflowState();
-    addRuntimeWarnings(result.warnings);
-    await refreshWorkspaceData();
+    addRuntimeWarnings([...new Set(warnings)]);
     setResultMessage(
-      `${result.files.length} imagem(ns) importadas da VTEX para ${result.prefix}.`
+      `${importedFiles.length} imagem(ns) de ${skus.length} SKU(s) importadas da VTEX para ${prefix}.`
     );
     scrollToStep("review");
   } catch (error) {
-    stopTaskPolling("vtex");
     progress.vtex.update({
       percent: 100,
       labelText: "Falha na importacao",

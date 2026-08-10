@@ -161,7 +161,7 @@ const uploadConcurrency = Math.min(
 );
 const uploadTimeoutMs = parseTimeoutMs(readEnv("GCS_UPLOAD_TIMEOUT_MS"), 0);
 const uploadRetryLimit = Math.min(
-  Math.max(parseNumber(readEnv("GCS_UPLOAD_RETRY_LIMIT"), 5), 0),
+  Math.max(parseNumber(readEnv("GCS_UPLOAD_RETRY_LIMIT", 5), 5), 0),
   12
 );
 const resumableUploadMinMb = Math.max(parseNumber(readEnv("GCS_RESUMABLE_UPLOAD_MIN_MB"), 0), 0);
@@ -178,12 +178,16 @@ const vtexApiBaseUrl = String(
 const vtexApiAppKey = String(readEnv("VTEX_API_APP_KEY")).trim();
 const vtexApiAppToken = String(readEnv("VTEX_API_APP_TOKEN")).trim();
 const vtexMaxSkus = parseOptionalPositiveInteger(readEnv("VTEX_MAX_EXPORT_SKUS"));
+const vtexRequestBatchSize = Math.min(
+  Math.max(parseNumber(readEnv("VTEX_REQUEST_BATCH_SIZE", 3), 3), 1),
+  10
+);
 const vtexRequestConcurrency = Math.min(
-  Math.max(parseNumber(readEnv("VTEX_REQUEST_CONCURRENCY"), 6), 1),
+  Math.max(parseNumber(readEnv("VTEX_REQUEST_CONCURRENCY", 6), 6), 1),
   20
 );
 const vtexRequestRetryLimit = Math.min(
-  Math.max(parseNumber(readEnv("VTEX_REQUEST_RETRY_LIMIT"), 3), 0),
+  Math.max(parseNumber(readEnv("VTEX_REQUEST_RETRY_LIMIT", 3), 3), 0),
   10
 );
 
@@ -220,7 +224,7 @@ if (!vtexApiBaseUrl || !vtexApiAppKey || !vtexApiAppToken) {
 }
 
 const appConfig = {
-  port: parseNumber(readEnv("PORT"), 3000),
+  port: parseNumber(readEnv("PORT", 3000), 3000),
   bucketName,
   projectId,
   credentialsFile: credentialsFile ? path.resolve(process.cwd(), credentialsFile) : "",
@@ -249,6 +253,7 @@ const appConfig = {
     appKey: vtexApiAppKey,
     appToken: vtexApiAppToken,
     maxSkus: vtexMaxSkus,
+    requestBatchSize: vtexRequestBatchSize,
     requestConcurrency: vtexRequestConcurrency,
     requestRetryLimit: vtexRequestRetryLimit,
   },

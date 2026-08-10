@@ -48,7 +48,7 @@ test("guia simples de uso fica disponivel", async () => {
   assert.equal(response.status, 200);
   assert.match(html, /Importe imagens da VTEX em quatro passos/i);
   assert.match(html, /Qualidade 90/i);
-  assert.match(html, /50 a 100 SKUs/i);
+  assert.match(html, /ate 100 SKUs/i);
 });
 
 test("configuracao nao exige nem anuncia login", async () => {
@@ -67,6 +67,19 @@ test("configuracao nao exige nem anuncia login", async () => {
     quality: 90,
     maxWidth: 1000,
   });
+  assert.equal(payload.vtexRequestBatchSize, 3);
+  assert.equal(payload.vtexRequestRetryLimit, 3);
+  assert.equal(payload.uploadRetryLimit, 5);
+});
+
+test("interface divide a importacao VTEX em lotes sem polling serverless", async () => {
+  const response = await fetch(`${baseUrl}/app.js`);
+  const javascript = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(javascript, /splitIntoBatches/);
+  assert.match(javascript, /vtexRequestBatchSize/);
+  assert.doesNotMatch(javascript, /startTaskPolling/);
 });
 
 test("upload manual nao existe mais na API", async () => {
