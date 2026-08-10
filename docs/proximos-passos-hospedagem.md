@@ -50,6 +50,18 @@ Estado validado em producao em 2026-08-07:
 - uma importacao real do SKU `127328` retornou `201`, processou 5 de 5 imagens sem avisos e gerou todas com largura de 1000 px;
 - os 5 objetos usados no teste foram excluidos individualmente, e a consulta final confirmou zero objetos restantes no prefixo temporario.
 
+Correcao da falha de comunicacao validada em producao em 2026-08-10:
+
+- causa confirmada: todos os SKUs eram processados em uma unica Function sincrona, mas a Netlify limita esse tipo de execucao a 60 segundos;
+- o polling a cada 650 ms foi removido, evitando consultas de progresso incompatíveis com estado em memoria serverless e consumo desnecessario do rate limit;
+- a interface agora divide automaticamente a lista em lotes internos de 3 SKUs, mantendo o total colado sem limite artificial;
+- os defaults efetivos foram corrigidos e confirmados em `/api/config`: lote 3, 3 retentativas VTEX e 5 retentativas de upload;
+- o deploy `6a79cf67d06c6697c47f72ee` foi publicado e a interface processou 4 SKUs de validacao em dois lotes (3 + 1), concluindo sem falha de comunicacao;
+- os SKUs de validacao eram inexistentes para testar o transporte sem gravar imagens; a consulta final confirmou zero objetos no prefixo temporario;
+- um teste diagnostico separado com o SKU real `127328` havia processado 5 imagens em aproximadamente 9 segundos; os 5 objetos foram removidos individualmente depois da verificacao.
+
+Referencia: https://docs.netlify.com/build/functions/configuration/#default-values
+
 Proximos cuidados operacionais:
 
 1. A URL agora e publica. Qualquer visitante pode listar/criar pastas e gravar imagens, dentro dos limites configurados; monitore acessos e custos.
